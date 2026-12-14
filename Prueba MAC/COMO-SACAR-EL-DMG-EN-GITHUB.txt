@@ -1,0 +1,47 @@
+================================================================
+COMO GENERAR EL .DMG AUTOCONTENIDO PARA MAC DESDE GITHUB
+(100% gratis desde tu navegador, sin tener Mac ni Node.js)
+================================================================
+
+El archivo .dmg que descarga este metodo YA INCLUYE el motor
+whisper-cli adentro. Tu familia en Mac SOLO hace doble clic en
+el .dmg, arrastra "FWS Editor" a Aplicaciones y listo:
+- Cero Node.js
+- Cero Homebrew
+- Cero Terminal
+
+PASO 1: Crear repositorio privado en GitHub
+-------------------------------------------
+1. Entra a https://github.com/new e inicia sesion.
+2. Nombre: fws-editor (o el que prefieras).
+3. Marca "Private" (Privado) y haz clic en "Create repository".
+
+PASO 2: Subir el contenido de FWS-Editor-Mac
+--------------------------------------------
+1. En la pagina de tu repo nuevo haz clic en:
+   "uploading an existing file"
+2. En tu Windows abre la carpeta: FWS-Editor-Mac
+   IMPORTANTE: En el Explorador de Windows activa
+   "Ver -> Mostrar -> Elementos ocultos" para que tambien
+   se vean y suban las carpetas/archivos con punto (.github y .env.local).
+3. Selecciona TODO lo que esta DENTRO de FWS-Editor-Mac (Ctrl + E)
+   y arrastralo al navegador. Espera a que cargue y pulsa
+   "Commit changes".
+
+PASO 3: Generar y descargar el .dmg listo para Mac
+--------------------------------------------------
+1. Arriba en tu repositorio haz clic en la pestana "Actions".
+2. A la izquierda elige "Build FWS Editor Installers".
+3. Haz clic en "Run workflow" -> boton verde "Run workflow".
+4. Espera ~4 minutos hasta que salga el check verde.
+5. Entra a la ejecucion y abajo en "Artifacts" descarga:
+   FWS-Editor-Mac-DMG
+6. Descomprime ese ZIP: ahi viene FWS-Editor-0.1.0-mac-arm64.dmg
+   (y x64.dmg para Mac Intel). Ese unico archivo .dmg es el que
+   envias a tu familia en Mac.
+
+NOTA PARA ABRIR EL .DMG EN LA MAC (primera vez):
+Al arrastrar FWS Editor a Aplicaciones, si macOS avisa que no
+se puede verificar el desarrollador (porque no tiene firma de pago
+de Apple): clic derecho sobre FWS Editor -> "Abrir" -> "Abrir".
+================================================================

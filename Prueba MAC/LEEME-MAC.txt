@@ -1,0 +1,51 @@
+================================================================
+FWS Editor - Guia rapida para instalar y probar en Mac
+================================================================
+
+Esta carpeta contiene TODO lo necesario para compilar, instalar y
+usar FWS Editor en macOS (compatible con Mac M1/M2/M3/M4 y Mac Intel).
+
+PASO 1: Preparar la Mac (solo una vez)
+--------------------------------------
+Necesitas Node.js (version 20 o superior).
+- Si no lo tienes instalado, descargalo gratis en: https://nodejs.org
+- Opcional recomendado para subtitulos locales rapidos en Mac:
+  tener Homebrew (https://brew.sh). El instalador instalara
+  whisper-cpp automaticamente si detecta Homebrew.
+
+PASO 2: Crear el instalador (.dmg) con 1 clic
+---------------------------------------------
+Haz doble clic en el archivo:
+   Instalar FWS Editor en Mac.command
+
+NOTA SI MAC NO TE DEJA HACER DOBLE CLIC (porque vino de Windows):
+1. Abre la app "Terminal" en la Mac (Cmd + Espacio -> escribe Terminal).
+2. Escribe la palabra:  bash 
+   (con un espacio despues de bash).
+3. Arrastra el archivo "Instalar FWS Editor en Mac.command" dentro
+   de la ventana de Terminal y presiona Enter.
+
+Al terminar:
+- Se abrira automaticamente la carpeta "release" con tu archivo:
+  FWS-Editor-0.1.0-mac-arm64.dmg   (si es Mac M1/M2/M3/M4)
+  o FWS-Editor-0.1.0-mac-x64.dmg   (si es Mac Intel)
+- Abre ese .dmg y arrastra "FWS Editor" a Aplicaciones.
+
+MODO RAPIDO (abrir sin crear .dmg):
+-----------------------------------
+Si prefieres probarlo al instante sin esperar el .dmg, ejecuta en Terminal:
+   bash "/ruta/a/Abrir FWS Editor (Modo Rapido).command"
+
+SI macOS DICE "NO SE PUEDE VERIFICAR EL DESARROLLADOR":
+------------------------------------------------------
+Como la app es uso familiar sin firma de pago de Apple ($99/ano):
+- Haz clic derecho sobre FWS Editor -> "Abrir" -> "Abrir".
+- O ve a Ajustes del Sistema -> Privacidad y Seguridad -> "Abrir de todos modos".
+
+PASO 3: Dentro de FWS Editor
+----------------------------
+1. Inicia sesion con tu cuenta de Google.
+2. En la pantalla principal, instala las 5 herramientas con un clic
+   (FFmpeg, Whisper, Modelo de voz, Sonidos SFX y Guia IA).
+3. Elige la carpeta con tus clips crudos y crea tu video.
+================================================================

@@ -1,0 +1,44 @@
+appId: com.fws.editor
+productName: FWS Editor
+copyright: Copyright © 2026 FWS Editor
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - package.json
+  - "!**/*.map"
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  signAndEditExecutable: false
+  artifactName: FWS-Editor-Setup-${version}-win-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: FWS Editor
+mac:
+  category: public.app-category.video
+  icon: build/icon.png
+  identity: null
+  extraResources:
+    - from: build/bundled-tools
+      to: bundled-tools
+      filter:
+        - "**/*"
+        - "!.gitkeep"
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  artifactName: FWS-Editor-${version}-mac-${arch}.${ext}
+dmg:
+  title: FWS Editor ${version}

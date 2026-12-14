@@ -1,0 +1,239 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (must match authenticated request.auth.uid)
+// Fields:
+//   - uid: string (required, immutable, must equal {userId})
+//   - displayName: string (required, max 120 chars)
+//   - email: string (required, max 254 chars)
+//   - photoURL: string | null (required key, nullable, max 2048 chars)
+//   - lastLoginAt: timestamp (required)
+//   - updatedAt: timestamp (required)
+//
+// Collection: users/{userId}/projects
+// Document ID: {projectId}
+// Fields:
+//   - ownerUid: string (required, immutable, must equal {userId})
+//   - title: string (required, 1..120 chars)
+//   - aspectRatio: string (required, '9:16' | '16:9')
+//   - presetId: string (required, 'hormozi' | 'apple-minimal' | 'neon-karaoke' | 'editorial-capsule')
+//   - presetName: string (required, 1..80 chars)
+//   - status: string (required, 'draft' | 'processing' | 'exported')
+//   - thumbnailUrl: string | null (required key, nullable, max 5000 chars)
+//   - localSourcePath: string | null (required key, nullable, max 1024 chars)
+//   - localOutputPath: string | null (required key, nullable, max 1024 chars)
+//   - localStylePresetPath: string | null (required key, nullable, max 1024 chars)
+//   - localTranscriptPath: string | null (required key, nullable, max 1024 chars)
+//   - settings: map (required, exact keys: reframeMode, cutPacing, dynamicZoom, sfxIntensity)
+//       - reframeMode: string ('fill' | 'blur-bg')
+//       - cutPacing: string ('smooth' | 'viral' | 'fast')
+//       - dynamicZoom: bool
+//       - sfxIntensity: string ('low' | 'medium' | 'high')
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// Collection: users/{userId}/presets
+// Document ID: {presetId}
+// Fields:
+//   - ownerUid: string (required, immutable, must equal {userId})
+//   - name: string (required, 1..80 chars)
+//   - basePresetId: string (required, 'hormozi' | 'apple-minimal' | 'neon-karaoke' | 'editorial-capsule')
+//   - config: map (required, max 20 keys)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny at the database root
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the user subtree
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify uid field matches the authenticated user on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Enforce exact key set (no missing required keys and no extraneous keys)
+    function hasExactKeys(data, allowedKeys) {
+      return data.keys().hasOnly(allowedKeys) && data.keys().hasAll(allowedKeys);
+    }
+
+    // Validate non-empty string with upper length bound
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    // Validate nullable string with upper length bound
+    function isNullableString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    // Validate allowed preset identifiers
+    function isValidPresetId(presetId) {
+      return presetId is string &&
+        presetId in ['hormozi', 'apple-minimal', 'neon-karaoke', 'editorial-capsule'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in both create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data, userId) {
+      let allowedKeys = [
+        'uid',
+        'displayName',
+        'email',
+        'photoURL',
+        'lastLoginAt',
+        'updatedAt'
+      ];
+      return hasExactKeys(data, allowedKeys) &&
+        data.uid is string && data.uid == userId &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() <= 254 &&
+        isNullableString(data.photoURL, 2048) &&
+        data.lastLoginAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProjectSettings(settings) {
+      let allowedKeys = [
+        'reframeMode',
+        'cutPacing',
+        'dynamicZoom',
+        'sfxIntensity'
+      ];
+      return settings is map &&
+        hasExactKeys(settings, allowedKeys) &&
+        settings.reframeMode is string && settings.reframeMode in ['fill', 'blur-bg'] &&
+        settings.cutPacing is string && settings.cutPacing in ['smooth', 'viral', 'fast'] &&
+        settings.dynamicZoom is bool &&
+        settings.sfxIntensity is string && settings.sfxIntensity in ['low', 'medium', 'high'];
+    }
+
+    function isValidProject(data, userId) {
+      let allowedKeys = [
+        'ownerUid',
+        'title',
+        'aspectRatio',
+        'presetId',
+        'presetName',
+        'status',
+        'thumbnailUrl',
+        'localSourcePath',
+        'localOutputPath',
+        'localStylePresetPath',
+        'localTranscriptPath',
+        'settings',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasExactKeys(data, allowedKeys) &&
+        data.ownerUid is string && data.ownerUid == userId &&
+        isNonEmptyString(data.title, 120) &&
+        data.aspectRatio is string && data.aspectRatio in ['9:16', '16:9'] &&
+        isValidPresetId(data.presetId) &&
+        isNonEmptyString(data.presetName, 80) &&
+        data.status is string && data.status in ['draft', 'processing', 'exported'] &&
+        isNullableString(data.thumbnailUrl, 5000) &&
+        isNullableString(data.localSourcePath, 1024) &&
+        isNullableString(data.localOutputPath, 1024) &&
+        isNullableString(data.localStylePresetPath, 1024) &&
+        isNullableString(data.localTranscriptPath, 1024) &&
+        isValidProjectSettings(data.settings) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPreset(data, userId) {
+      let allowedKeys = [
+        'ownerUid',
+        'name',
+        'basePresetId',
+        'config',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasExactKeys(data, allowedKeys) &&
+        data.ownerUid is string && data.ownerUid == userId &&
+        isNonEmptyString(data.name, 80) &&
+        isValidPresetId(data.basePresetId) &&
+        data.config is map && data.config.keys().size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Users can only read (get) or delete their own profile; no cross-user list
+      allow get, delete: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserProfile(request.resource.data, userId);
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUserProfile(request.resource.data, userId) &&
+        request.resource.data.uid == resource.data.uid;
+
+      match /projects/{projectId} {
+        allow read, delete: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidProject(request.resource.data, userId);
+
+        allow update: if isOwner(userId) &&
+          isValidProject(request.resource.data, userId) &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.createdAt == resource.data.createdAt;
+      }
+
+      match /presets/{presetId} {
+        allow read, delete: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidPreset(request.resource.data, userId);
+
+        allow update: if isOwner(userId) &&
+          isValidPreset(request.resource.data, userId) &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.createdAt == resource.data.createdAt;
+      }
+    }
+  }
+}
