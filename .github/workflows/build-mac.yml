@@ -1,0 +1,126 @@
+name: Build FWS Editor Mac DMG
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Locate project folder without spaces
+        id: locate
+        shell: bash
+        run: |
+          if [ -f "Prueba MAC/FWS-Editor-Mac/package.json" ]; then
+            rm -rf /tmp/fws-src
+            cp -R "Prueba MAC/FWS-Editor-Mac" /tmp/fws-src
+            echo "dir=/tmp/fws-src" >> "$GITHUB_OUTPUT"
+          elif [ -f "FWS-Editor-Mac/package.json" ]; then
+            rm -rf /tmp/fws-src
+            cp -R "FWS-Editor-Mac" /tmp/fws-src
+            echo "dir=/tmp/fws-src" >> "$GITHUB_OUTPUT"
+          elif [ -f "package.json" ]; then
+            echo "dir=$GITHUB_WORKSPACE" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::No se encontro package.json en la raiz ni en Prueba MAC/FWS-Editor-Mac."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: npm ci
+
+      - name: Typecheck, MediaPipe & icons
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: |
+          npm run typecheck
+          npm run setup:mediapipe
+          npm run icons
+
+      - name: Verify Firebase config
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: bash
+        env:
+          S_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          S_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          S_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          S_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          S_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          S_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: |
+          [ -n "$S_API_KEY" ] && echo "VITE_FIREBASE_API_KEY=$S_API_KEY" >> "$GITHUB_ENV" || true
+          [ -n "$S_AUTH_DOMAIN" ] && echo "VITE_FIREBASE_AUTH_DOMAIN=$S_AUTH_DOMAIN" >> "$GITHUB_ENV" || true
+          [ -n "$S_PROJECT_ID" ] && echo "VITE_FIREBASE_PROJECT_ID=$S_PROJECT_ID" >> "$GITHUB_ENV" || true
+          [ -n "$S_STORAGE_BUCKET" ] && echo "VITE_FIREBASE_STORAGE_BUCKET=$S_STORAGE_BUCKET" >> "$GITHUB_ENV" || true
+          [ -n "$S_MESSAGING_SENDER_ID" ] && echo "VITE_FIREBASE_MESSAGING_SENDER_ID=$S_MESSAGING_SENDER_ID" >> "$GITHUB_ENV" || true
+          [ -n "$S_APP_ID" ] && echo "VITE_FIREBASE_APP_ID=$S_APP_ID" >> "$GITHUB_ENV" || true
+          if [ -z "$S_API_KEY" ] && [ ! -f ".env.local" ]; then
+            echo "::error::Falta .env.local dentro de FWS-Editor-Mac (activa Elementos ocultos en Windows al subir)."
+            exit 1
+          fi
+
+      - name: Build renderer and main bundles
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: npm run build
+
+      - name: Build static whisper-cli (arm64) & Apple Silicon DMG
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git /tmp/whisper-cpp
+          cmake -B /tmp/whisper-arm64 -S /tmp/whisper-cpp \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_NATIVE=OFF \
+            -DGGML_METAL=ON \
+            -DGGML_METAL_EMBED_LIBRARY=ON \
+            -DWHISPER_BUILD_TESTS=OFF \
+            -DWHISPER_BUILD_EXAMPLES=ON \
+            -DCMAKE_OSX_ARCHITECTURES=arm64
+          cmake --build /tmp/whisper-arm64 --target whisper-cli -j4
+          BIN_ARM64="$(find /tmp/whisper-arm64 -name whisper-cli -type f | head -n 1)"
+          mkdir -p build/bundled-tools
+          cp "$BIN_ARM64" build/bundled-tools/whisper-cli
+          chmod +x build/bundled-tools/whisper-cli
+          npx electron-builder --mac dmg --arm64
+
+      - name: Build static whisper-cli (x64) & Intel DMG
+        working-directory: ${{ steps.locate.outputs.dir }}
+        continue-on-error: true
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          cmake -B /tmp/whisper-x64 -S /tmp/whisper-cpp \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_NATIVE=OFF \
+            -DGGML_METAL=OFF \
+            -DGGML_AVX=OFF \
+            -DGGML_AVX2=OFF \
+            -DGGML_FMA=OFF \
+            -DGGML_F16C=OFF \
+            -DWHISPER_BUILD_TESTS=OFF \
+            -DWHISPER_BUILD_EXAMPLES=ON \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64
+          cmake --build /tmp/whisper-x64 --target whisper-cli -j4
+          BIN_X64="$(find /tmp/whisper-x64 -name whisper-cli -type f | head -n 1)"
+          cp "$BIN_X64" build/bundled-tools/whisper-cli
+          chmod +x build/bundled-tools/whisper-cli
+          npx electron-builder --mac dmg --x64
+
+      - name: Upload Mac DMG installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: FWS-Editor-Mac-DMG
+          path: ${{ steps.locate.outputs.dir }}/release/*.dmg
+          if-no-files-found: error
